@@ -31,47 +31,48 @@
         }
 
         /* ----------------------------------------------------
-           화면 1: 인트로 이미지 슬라이더 (스와이프 최적화)
+           화면 1: 인트로 이미지 슬라이더 (1화면 1사진 강제 고정)
            ---------------------------------------------------- */
         #screen1 {
-            width: 100%;
+            width: 100vw;
             height: 100%;
             display: flex;
             flex-direction: column;
             position: relative;
             background: #000;
+            overflow: hidden;
         }
 
         .slider-wrapper {
             flex-grow: 1;
             position: relative;
             overflow: hidden;
-            width: 100%;
+            width: 100vw;
             height: 100%;
-            display: flex;
-            align-items: center; 
-            touch-action: pan-y; /* 좌우 스와이프 브라우저 기본 간섭 방지 */
         }
 
+        /* 슬라이드가 2개이므로 전체 구역 너비는 200vw */
         .slider-track {
             display: flex;
-            width: 200%; 
+            width: 200vw; 
             height: 100%;
             transition: transform 0.35s cubic-bezier(0.25, 1, 0.5, 1);
         }
 
+        /* 각 슬라이드 한 장이 스마트폰 전체 가로폭(100vw)을 무조건 통째로 차지하게 만듦 */
         .slide {
-            width: 50%; 
+            width: 100vw; 
             height: 100%;
             display: flex;
             justify-content: center;
             align-items: center;
             position: relative;
             background: #000;
-            padding: 10px; 
-            flex-shrink: 0; 
+            padding: 15px; 
+            flex-shrink: 0; /* 다른 요소에 밀려 찌그러지는 현상 절대 방지 */
         }
 
+        /* 원본 비율 유지하며 화면 세로 높이에 딱 맞춤 */
         .slide img {
             width: auto;
             height: 100%;
@@ -81,10 +82,24 @@
             display: block;
         }
 
-        /* 화살표 버튼 제거 (오직 쓸어넘기기로만 제어하도록 깔끔하게 변경) */
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            font-size: 20px;
+            padding: 12px 16px;
+            cursor: pointer;
+            z-index: 10;
+            border-radius: 50%;
+        }
+        .nav-btn.prev { left: 15px; }
+        .nav-btn.next { right: 15px; }
 
         .bottom-action-bar {
-            width: 100%;
+            width: 100vw;
             padding: 15px 20px 25px 20px; 
             background: #11121a;
             border-top: 2px solid #292e42;
@@ -123,7 +138,7 @@
         .dot.active { background: var(--accent-color); width: 20px; border-radius: 4px; transition: all 0.2s; }
 
         /* ----------------------------------------------------
-           화면 2: 캐릭터 설계 시뮬레이터 (뒤로가기 인프라 내장)
+           화면 2: 캐릭터 설계 시뮬레이터 (동일 유지)
            ---------------------------------------------------- */
         #screen2 {
             display: none; 
@@ -159,7 +174,6 @@
             flex-shrink: 0;
         }
 
-        /* 이전(인트로)으로 다시 돌아갈 수 있는 전방 라우팅 버튼 */
         .back-to-intro-btn {
             background: #24283b;
             color: #7aa2f7;
@@ -263,7 +277,6 @@
         }
         .slot.unlocked .slot-name { color: #acb0d0; font-weight: bold; }
 
-        /* 오버레이 패널 */
         .detail-panel {
             position: absolute;
             top: 0; left: 0; right: 0; bottom: 0;
@@ -342,7 +355,6 @@
         .form-group { margin-bottom: 10px; }
         .form-group label { display: block; font-size: 11px; color: #7aa2f7; margin-bottom: 6px; font-weight: bold; }
         
-        /* 특성 선택 칩 버튼 레이아웃 */
         .chip-group {
             display: flex;
             flex-wrap: wrap;
@@ -378,29 +390,24 @@
 </head>
 <body>
 
-<!-- 화면 1: 언스크립티드 사진 슬라이더 (터치 스와이프 전용) -->
+<!-- 화면 1: 언스크립티드 사진 슬라이더 -->
 <div id="screen1">
     <div class="slider-wrapper" id="sliderWrapper">
         <div class="slider-track" id="slideTrack">
-            <!-- 첫 번째 사진 -->
             <div class="slide"><img src="언스크립티드1.jpg" alt="언스크립티드 1"></div>
-            <!-- 두 번째 사진 -->
             <div class="slide"><img src="언스크립티드2.jpg" alt="언스크립티드 2"></div>
         </div>
         
-        <!-- 인디케이터 점 -->
         <div class="indicators">
             <div class="dot active" id="dot0"></div>
             <div class="dot" id="dot1"></div>
         </div>
     </div>
 
-    <!-- 다음 화면으로 이동 버튼 -->
     <div class="bottom-action-bar">
         <button class="start-btn" onclick="startSimulator()">캐릭터 설계 시작하기 ➔</button>
     </div>
 </div>
-
 
 <!-- 화면 2: 캐릭터 설계 시뮬레이터 -->
 <div id="screen2">
@@ -419,7 +426,7 @@
 
 <script>
     // ==========================================
-    // 1. 화면 1: 스와이프 터치 기반 제어 연산 엔진
+    // 1. 화면 1: 슬라이더 제어 로직 (터치 스와이프)
     // ==========================================
     let currentSlide = 0;
     const totalSlides = 2;
@@ -429,28 +436,21 @@
     let touchEndX = 0;
     const sliderWrapper = document.getElementById('sliderWrapper');
 
+    // 1화면 1개 단독 노출 연산 로직 고정 (전체 200vw 기준 절반씩 이동)
     function updateSlider() {
-        track.style.transform = `translateX(-${currentSlide * 50}%)`;
+        track.style.transform = `translateX(-${currentSlide * 100}vw)`;
         document.getElementById('dot0').classList.toggle('active', currentSlide === 0);
         document.getElementById('dot1').classList.toggle('active', currentSlide === 1);
     }
 
-    sliderWrapper.addEventListener('touchstart', (e) => {
-        touchStartX = e.touches[0].clientX;
-    }, false);
-
-    sliderWrapper.addEventListener('touchend', (e) => {
-        touchEndX = e.changedTouches[0].clientX;
-        handleSwipeGesture();
-    }, false);
+    sliderWrapper.addEventListener('touchstart', (e) => { touchStartX = e.touches[0].clientX; }, false);
+    sliderWrapper.addEventListener('touchend', (e) => { touchEndX = e.changedTouches[0].clientX; handleSwipeGesture(); }, false);
 
     function handleSwipeGesture() {
-        const swipeThreshold = 40; // 스와이프 인정 판정 값
+        const swipeThreshold = 40; 
         if (touchStartX - touchEndX > swipeThreshold) {
-            // 왼쪽으로 쓸었을 때 -> 오른쪽 사진으로 (다음)
             if (currentSlide < totalSlides - 1) { currentSlide++; updateSlider(); }
         } else if (touchEndX - touchStartX > swipeThreshold) {
-            // 오른쪽으로 쓸었을 때 -> 왼쪽 사진으로 (이전)
             if (currentSlide > 0) { currentSlide--; updateSlider(); }
         }
     }
@@ -461,7 +461,6 @@
         renderGrid();
     }
 
-    // 2번째 페이지에서 1번째 인트로 슬라이더로 완전히 백라우팅 되돌아가는 액션
     function backToIntro() {
         document.getElementById('screen2').style.display = 'none';
         document.getElementById('screen1').style.display = 'flex';
@@ -469,7 +468,7 @@
     }
 
     // ==========================================
-    // 2. 화면 2: 캐릭터 설계 시뮬레이터 인프라
+    // 2. 화면 2: 캐릭터 설계 시뮬레이터 로직
     // ==========================================
     const baseBody = `<circle cx="50" cy="20" r="12" /><path d="M42 30 L58 30 L55 50 L45 50 Z" /><path d="M46 50 L42 90 L48 90 L50 50 M54 50 L58 90 L52 90 L50 50" />`;
     const hairs = [
@@ -492,33 +491,22 @@
         return `<svg class="silhouette-svg" viewBox="0 0 100 100"><g>${baseBody}</g><g>${outfits[Math.floor(index / 5)]}</g><g>${hairs[index % 5]}</g></svg>`;
     }
 
-    // 선배정용 스킬셋
-    const initialAbilities = ["상대를 깊게 위로하는 최고의 배려력", "청중을 매료시키는 확고한 자기주장력", "위기 상황을 직감하는 동물적 회피력", "복잡한 난제를 관통하는 천재적 지성", "갈등을 단숨에 봉합하는 평화 중재력", "팀원의 잠재력을 끌어올리는 서포트 아우라", "한 번 본 것은 절대 잊지 않는 절대기억력", "어떤 역경에도 굴하지 않는 강철의 끈기력", "처음 본 사람도 무장해제 시키는 절대 친화력", "모든 불운을 비껴가게 만드는 절대 행운력"];
-    
+    const initialAbilities = ["위로와 공감을 아주 잘해주는 능력", "자기 생각을 똑부러지게 말하는 능력", "위험한 순간을 귀신같이 피하는 능력", "복잡한 문제를 척척 풀어내는 지성", "싸움을 말리고 평화를 지켜내는 능력", "주변 사람의 기운을 북돋아주는 아우라", "한번 본 것은 무조건 기억하는 눈썰미", "어떤 힘든 일도 끝까지 버텨내는 끈기", "처음 본 사람과도 금방 친해지는 친화력", "하는 일마다 운이 팍팍 따르는 행운"];
     const foreignFirstNames = ["Christopher", "Alexander", "Benjamin", "Dominic", "Sebastian", "Jonathan", "Nicholas", "Oliver", "Julian", "Theodore", "Christian", "Gabriel", "Adrian", "Maximilian", "Vincent"];
     const foreignLastNames = ["Barrett", "Caldwell", "Donovan", "Ellington", "Galloway", "Hampton", "Kingsley", "Montgomery", "Prescott", "Sinclair", "Valentine", "Winslow"];
 
     function generateForeignName() { return `${foreignFirstNames[Math.floor(Math.random() * foreignFirstNames.length)]} ${foreignLastNames[Math.floor(Math.random() * foreignLastNames.length)]}`; }
 
     const characters = [];
-    
-    // 1~10번 슬롯: 이미 열려있는 샘플 설계자들
     for(let i=0; i<10; i++) {
         characters.push({
             id: i, name: generateForeignName(), isSilhouette: false, specialAbility: initialAbilities[i],
             stats: { charisma: Math.floor(Math.random() * 30) + 65, luck: Math.floor(Math.random() * 30) + 65, agility: Math.floor(Math.random() * 30) + 65, intelligence: Math.floor(Math.random() * 30) + 65, stamina: Math.floor(Math.random() * 30) + 65 },
-            personality: `기본 배정된 설계 인자 밸런스가 조화로우며, 특화 속성 [${initialAbilities[i]}]을 전장에 부여하도록 정밀 구성되었습니다.`
+            personality: `기본 배정된 설계 인자 밸런스가 조화로우며, 특화 속성 [${initialAbilities[i]}]을 발휘하도록 정밀 구성되었습니다.`
         });
     }
-    
-    // 11~30번 슬롯: 미완성 잠금 슬롯 (? 특수능력 주입)
     for(let i=10; i<30; i++) {
-        characters.push({ 
-            id: i, name: "Unknown Entity", isSilhouette: true, 
-            specialAbility: "?", // 미완성은 명확하게 물음표로 표출 요구 수렴
-            stats: { charisma: '?', luck: '?', agility: '?', intelligence: '?', stamina: '?' }, 
-            personality: "특성 키워드 매칭과 설계 인자 식별 프로세스를 거쳐야만 완전히 활성화되는 고유 슬롯입니다." 
-        });
+        characters.push({ id: i, name: "Unknown Entity", isSilhouette: true, specialAbility: "?", stats: { charisma: '?', luck: '?', agility: '?', intelligence: '?', stamina: '?' }, personality: "특성 키워드 매칭과 설계 인자 식별 프로세스를 거쳐야만 완전히 활성화되는 고유 슬롯입니다." });
     }
 
     function renderGrid() {
@@ -535,21 +523,18 @@
         document.getElementById('unlockedCount').innerText = `해금: ${unlockedCount}/30`;
     }
 
-    // 전역 선택 칩 트래킹 어레이
     let selectedTraits = [];
 
     function openDetail(id) {
         const char = characters[id]; const panel = document.getElementById('detailPanel'); const labels = { charisma: "카리스마", luck: "운", agility: "순발력", intelligence: "지능", stamina: "체력" };
-        selectedTraits = []; // 칩 데이터 리셋
+        selectedTraits = []; 
 
         let statsHtml = '';
         for (let key in char.stats) {
             const val = char.stats[key]; const isNum = typeof val === 'number';
             statsHtml += `<div class="stat-row"><div class="stat-info"><span style="font-weight:bold;">${labels[key]}</span><span class="${isNum ? '' : 'stat-question'}">${val}${isNum ? ' / 100' : ''}</span></div><div class="stat-bar-bg"><div class="stat-bar-fill" style="width: ${isNum ? val : 0}%"></div></div></div>`;
         }
-        
         let codeInputHtml = `<div class="transfer-box"><label>📱 설계 리포트 결과 문자 전송 (SMS)</label><div class="transfer-input-group"><input type="tel" id="targetPhone" placeholder="휴대폰 번호 입력 (- 제외)"><button class="transfer-btn" onclick="triggerSMSSend(${char.id})">전송하기</button></div></div>`;
-        
         let actionFormHtml = '';
         if (char.isSilhouette) {
             actionFormHtml = `
@@ -568,16 +553,11 @@
                     <div style="display:flex; gap:6px; margin-top:12px;">
                         <div class="form-group" style="flex:1;"><label>설계 인자 (MBTI)</label><input type="text" id="inputMBTI" placeholder="INFJ" maxlength="4"></div>
                         <div class="form-group" style="flex:0.8;"><label>나이</label><input type="number" id="inputAge" placeholder="24"></div>
-                        <div class="form-group" style="flex:1;">
-                            <label>성별</label>
-                            <select id="inputGender"><option value="남성">남성</option><option value="여성">여성</option></select>
-                        </div>
+                        <div class="form-group" style="flex:1;"><label>성별</label><select id="inputGender"><option value="남성">남성</option><option value="여성">여성</option></select></div>
                     </div>
                     <button class="submit-ai-btn" onclick="simulateAI(${char.id})">AI 심층 캐릭터 설계 시작</button>
                 </div>
-                <div class="ai-loading" id="aiLoading">
-                    <div class="spinner"></div><div class="loading-text" id="loadingStage">인물 알고리즘 매칭 연산 중...</div>
-                </div>
+                <div class="ai-loading" id="aiLoading"><div class="spinner"></div><div class="loading-text" id="loadingStage">인물 알고리즘 매칭 연산 중...</div></div>
             `;
         }
 
@@ -596,18 +576,13 @@
         panel.classList.add('open');
     }
 
-    // 특성 선택 컨트롤러 (최대 3개 제어)
     function handleChipSelection(element, traitName) {
         if (element.classList.contains('selected')) {
             element.classList.remove('selected');
             selectedTraits = selectedTraits.filter(item => item !== traitName);
         } else {
-            if (selectedTraits.length >= 3) {
-                alert("특성은 최대 3개까지만 중복 선택이 가능합니다.");
-                return;
-            }
-            element.classList.add('selected');
-            selectedTraits.push(traitName);
+            if (selectedTraits.length >= 3) { alert("특성은 최대 3개까지만 중복 선택이 가능합니다."); return; }
+            element.classList.add('selected'); selectedTraits.push(traitName);
         }
     }
 
@@ -618,96 +593,66 @@
         const phone = document.getElementById('targetPhone').value.trim(); const char = characters[id];
         if(!phone) { alert("문자를 수신할 휴대폰 번호를 입력해 주세요!"); return; }
         if(char.specialAbility === "?") { alert("설계가 완성되지 않은 캐릭터 리포트는 발송할 수 없습니다."); return; }
-
         let smsSpecs = `[AI 캐릭터 설계 리포트]\n\n🔹 대상자: ${char.name}\n🔹 특별 능력:\n   [${char.specialAbility}]\n\n📊 설계 스탯 파라미터\n▪️ 카리스마 : ${char.stats.charisma}\n▪️ 운 : ${char.stats.luck}\n▪️ 순발력 : ${char.stats.agility}\n▪️ 지능 : ${char.stats.intelligence}\n▪️ 체력 : ${char.stats.stamina}\n\n🔗 분석 카드 확인:\nhttps://ai-profiler.com/results/card_${char.id}.png\n\n-----------------------\n정밀 캐릭터 설계 데이터를 기반으로 최적화 프로세스를 실시간 가동하여 최종 분석을 완료해 보내드릴 테니 많은 기대 부탁드립니다!`;
         window.location.href = `sms:${phone}?body=${encodeURIComponent(smsSpecs)}`;
     }
 
-    // 인성 특성 + MBTI 융합형 근거 기반 자동 생성 가동 엔진
     function simulateAI(id) {
         const mbti = document.getElementById('inputMBTI').value.toUpperCase() || 'INFP';
-        const age = document.getElementById('inputAge').value || '25';
-        const gender = document.getElementById('inputGender').value;
-
-        if(selectedTraits.length === 0) {
-            alert('최소 1개 이상의 핵심 특성을 선택해 주세요!');
-            return;
-        }
-
-        document.getElementById('storyForm').style.display = 'none';
-        document.getElementById('aiLoading').style.display = 'block';
+        if(selectedTraits.length === 0) { alert('최소 1개 이상의 핵심 특성을 선택해 주세요!'); return; }
+        document.getElementById('storyForm').style.display = 'none'; document.getElementById('aiLoading').style.display = 'block';
 
         const stages = ["🔍 선택 특성 기반 심리 인자 정량화...", "🧠 MBTI 벡터 가중치 레이어 결합...", "✨ 근거 중심 고유 인격 및 스탯 확정!"];
         let sIdx = 0;
-        
         const loop = setInterval(() => {
             sIdx++;
-            if(sIdx < stages.length) { 
-                document.getElementById('loadingStage').innerText = stages[sIdx]; 
-            } else {
+            if(sIdx < stages.length) { document.getElementById('loadingStage').innerText = stages[sIdx]; } 
+            else {
                 clearInterval(loop);
-                
-                // 가중치 기반 베이스 수치 설계
                 let charisma = 50, luck = 50, agility = 50, intelligence = 50, stamina = 50;
 
-                // 1. 특성 키워드 기반 근거 스탯 가중
                 if (selectedTraits.includes('화가 많다')) { charisma += 25; stamina += 10; }
                 if (selectedTraits.includes('순발력 있다')) { agility += 30; luck += 10; }
                 if (selectedTraits.includes('계획적이다')) { intelligence += 25; charisma += 10; }
                 if (selectedTraits.includes('상상력이 풍부하다')) { intelligence += 20; luck += 20; }
                 if (selectedTraits.includes('낯을 가린다')) { agility += 15; intelligence += 10; }
 
-                // 2. MBTI 알파벳 기반 정밀 연산 보정
                 if (mbti.includes('E')) charisma += 10;
                 if (mbti.includes('N')) intelligence += 10;
-                if (mbti.includes('T')) intelligence += 5; agility += 5;
-                if (mbti.includes('J')) charisma += 5; stamina += 5;
+                if (mbti.includes('T')) { intelligence += 5; agility += 5; }
+                if (mbti.includes('J')) { charisma += 5; stamina += 5; }
                 if (mbti.includes('P')) luck += 10;
 
-                // 3. 융합 특성 기반의 근거 중심 특별 능력 매칭 시스템
-                let generatedAbility = "안정적인 밸런스 제어 플로우";
+                let generatedAbility = "누구보다 끈기 있게 일을 끝마치는 능력";
                 const primeTrait = selectedTraits[0];
 
                 if (primeTrait === '화가 많다') {
-                    generatedAbility = "불꽃 같은 의지를 유도하는 추진력";
-                    if (mbti.includes('T')) generatedAbility = "차가운 이성 뒤에 숨겨진 폭발적인 자기주장력";
+                    generatedAbility = "넘치는 에너지를 행동력으로 바꾸는 능력";
+                    if (mbti.includes('T')) generatedAbility = "논리적으로 상대의 말문을 막히게 하는 자기주장력";
                 } else if (primeTrait === '순발력 있다') {
-                    generatedAbility = "찰나의 흐름을 지배하는 기동 통찰력";
-                    if (mbti.includes('N')) generatedAbility = "직관적으로 위기를 타파하는 변수 극복력";
+                    generatedAbility = "눈치 빠르게 상황을 파악하고 대처하는 능력";
+                    if (mbti.includes('N')) generatedAbility = "기발한 아이디어로 난관을 돌파하는 임기응변력";
                 } else if (primeTrait === '계획적이다') {
-                    generatedAbility = "모든 변수를 통제하는 정밀 전략 설계력";
-                    if (mbti.includes('J')) generatedAbility = "오차 없이 목표를 관통하는 완벽한 집행력";
+                    generatedAbility = "시간과 일정을 철저하게 조절하는 관리 능력";
+                    if (mbti.includes('J')) generatedAbility = "오차 없이 목표를 정확히 달성해내는 추진력";
                 } else if (primeTrait === '상상력이 풍부하다') {
-                    generatedAbility = "고정관념을 무너뜨리는 무한한 창의 발상력";
-                    if (mbti.includes('F')) generatedAbility = "타인의 심층 심리를 동화시키는 초공감 예술력";
+                    generatedAbility = "남들이 생각지 못한 새로운 방법을 찾아내는 창의력";
+                    if (mbti.includes('F')) generatedAbility = "상대의 숨겨진 기분을 누구보다 잘 알아채는 공감력";
                 } else if (primeTrait === '낯을 가린다') {
-                    generatedAbility = "쉽게 휩쓸리지 않는 내면의 강인한 평정심";
-                    if (mbti.includes('I')) generatedAbility = "조용히 주변 환경을 완벽하게 파악하는 통찰력";
+                    generatedAbility = "주변 소음에 휩쓸리지 않고 내 중심을 지키는 능력";
+                    if (mbti.includes('I')) generatedAbility = "조용하고 묵묵하게 사람들의 성향을 파악하는 통찰력";
                 }
 
-                // 범위 최댓값 제한 보정 (Max 100)
                 characters[id] = {
-                    id: id,
-                    name: generateForeignName(),
-                    isSilhouette: false,
-                    specialAbility: generatedAbility,
-                    stats: {
-                        charisma: Math.min(100, charisma),
-                        luck: Math.min(100, luck),
-                        agility: Math.min(100, agility),
-                        intelligence: Math.min(100, intelligence),
-                        stamina: Math.min(100, stamina)
-                    },
+                    id: id, name: generateForeignName(), isSilhouette: false, specialAbility: generatedAbility,
+                    stats: { charisma: Math.min(100, charisma), luck: Math.min(100, luck), agility: Math.min(100, agility), intelligence: Math.min(100, intelligence), stamina: Math.min(100, stamina) },
                     personality: `[캐릭터 설계 데이터]: 식별된 가치 인자 [${selectedTraits.join(', ')}] 인성과 프로파일링 인자 ${mbti} 코어가 수렴 연산되었습니다. 태생적으로 성향에 특화되어 있으며 뛰어난 성취력을 보여줍니다.`
                 };
-
-                renderGrid(); 
-                openDetail(id);
+                renderGrid(); openDetail(id);
             }
         }, 800);
     }
 
-    // 실행
     updateSlider();
 </script>
 </body>
