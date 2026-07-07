@@ -1,0 +1,549 @@
+<!DOCTYPE html>
+<html lang="ko">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no">
+    <title>언스크립티드 캐릭터 설계</title>
+    <style>
+        :root {
+            --bg-color: #0d0e15;
+            --panel-bg: #181a26;
+            --accent-color: #ff9e64;
+            --text-color: #c0caf5;
+            --silhouette-fill: #050608;
+            --silhouette-border: #414868;
+        }
+
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: 'Malgun Gothic', '맑은 고딕', sans-serif;
+            -webkit-tap-highlight-color: transparent;
+        }
+
+        body, html {
+            background-color: #000;
+            color: var(--text-color);
+            width: 100%;
+            height: 100%;
+            overflow: hidden; 
+        }
+
+        /* ----------------------------------------------------
+           화면 1: 인트로 이미지 슬라이더 (1화면 1개 단독 고정)
+           ---------------------------------------------------- */
+        #screen1 {
+            width: 100%;
+            height: 100%;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+            background: #000;
+        }
+
+        .slider-wrapper {
+            flex-grow: 1;
+            position: relative;
+            overflow: hidden;
+            width: 100%;
+            height: 100%;
+        }
+
+        /* 1화면 1개 뷰포트 유지를 위한 트랙 너비 재조정 */
+        .slider-track {
+            display: flex;
+            width: 200%; /* 슬라이드가 2개이므로 전체 너비의 2배 */
+            height: 100%;
+            transition: transform 0.4s cubic-bezier(0.25, 1, 0.5, 1);
+        }
+
+        /* 각 슬라이드가 정확히 부모 뷰포트 너비(50%)를 차지하게 고정 */
+        .slide {
+            width: 50%; /* 200%의 절반이므로 딱 디바이스 너비만큼 차지 */
+            height: 100%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+            position: relative;
+            background: #000;
+            padding: 10px; 
+            flex-shrink: 0; /* 강제로 구역 축소되는 것 방지 */
+        }
+
+        /* 원본 비율 유지하며 스마트폰 세로 높이에 칼같이 맞춤 */
+        .slide img {
+            width: auto;
+            height: 100%;
+            max-width: 100%;
+            max-height: 100%;
+            object-fit: contain;[cite: 2]
+            display: block;
+        }
+
+        .nav-btn {
+            position: absolute;
+            top: 50%;
+            transform: translateY(-50%);
+            background: rgba(0,0,0,0.6);
+            color: white;
+            border: none;
+            font-size: 20px;
+            padding: 12px 16px;
+            cursor: pointer;
+            z-index: 10;
+            border-radius: 50%;
+        }
+        .nav-btn.prev { left: 15px; }
+        .nav-btn.next { right: 15px; }
+
+        .bottom-action-bar {
+            width: 100%;
+            padding: 15px 20px 25px 20px; 
+            background: #11121a;
+            border-top: 2px solid #292e42;
+            z-index: 20;
+        }
+
+        .start-btn {
+            width: 100%;
+            padding: 16px;
+            background: linear-gradient(90deg, #ff007c, #ff9e64);
+            color: #fff;
+            border: none;
+            border-radius: 12px;
+            font-size: 18px;
+            font-weight: bold;
+            cursor: pointer;
+            box-shadow: 0 4px 15px rgba(255, 158, 100, 0.4);
+        }
+        .start-btn:active { transform: scale(0.97); }
+
+        .indicators {
+            position: absolute;
+            bottom: 20px;
+            left: 50%;
+            transform: translateX(-50%);
+            display: flex;
+            gap: 10px;
+            z-index: 10;
+        }
+        .dot {
+            width: 8px;
+            height: 8px;
+            background: rgba(255,255,255,0.4);
+            border-radius: 50%;
+        }
+        .dot.active { background: var(--accent-color); width: 20px; border-radius: 4px; transition: all 0.2s; }
+
+        /* ----------------------------------------------------
+           화면 2: 캐릭터 설계 시뮬레이터 (기존 동일)
+           ---------------------------------------------------- */
+        #screen2 {
+            display: none; 
+            width: 100%;
+            height: 100%;
+            padding: 10px;
+            justify-content: center;
+            align-items: center;
+            background-color: var(--bg-color);
+        }
+
+        .container {
+            width: 100%;
+            max-width: 480px;
+            height: 100%;
+            background: var(--panel-bg);
+            border: 2px solid #292e42;
+            border-radius: 16px;
+            box-shadow: 0 15px 35px rgba(0,0,0,0.6);
+            overflow: hidden;
+            display: flex;
+            flex-direction: column;
+            position: relative;
+        }
+
+        .header-section {
+            padding: 15px;
+            background: #11121a;
+            border-bottom: 2px solid #292e42;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-shrink: 0;
+        }
+
+        .header-section h1 {
+            font-size: 16px;
+            color: var(--accent-color);
+            font-weight: bold;
+        }
+
+        .counter {
+            font-size: 12px;
+            color: #7aa2f7;
+            background: #1e2233;
+            padding: 3px 8px;
+            border-radius: 10px;
+            font-weight: bold;
+        }
+
+        .grid-section {
+            padding: 10px;
+            background: #131520;
+            flex-grow: 1;
+            overflow-y: auto;
+        }
+
+        .grid-container {
+            display: grid;
+            grid-template-columns: repeat(5, 1fr);
+            gap: 6px;
+        }
+
+        .slot {
+            background: #0b0c12;
+            border: 1.5px solid #1f2335;
+            border-radius: 8px;
+            aspect-ratio: 0.75;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            position: relative;
+            padding: 3px;
+            cursor: pointer;
+            transition: all 0.15s ease;
+        }
+
+        .slot:active { transform: scale(0.95); }
+
+        .avatar-box {
+            position: relative;
+            width: 100%;
+            height: 80%;
+            display: flex;
+            justify-content: center;
+            align-items: center;
+        }
+
+        .silhouette-svg {
+            width: 95%;
+            height: 95%;
+            fill: var(--silhouette-fill);
+            stroke: var(--silhouette-border);
+            stroke-width: 2;
+            stroke-linejoin: round;
+            stroke-linecap: round;
+            transition: all 0.3s ease;
+        }
+
+        .slot.unlocked .silhouette-svg {
+            fill: rgba(255, 158, 100, 0.15);
+            stroke: var(--accent-color);
+            filter: drop-shadow(0 0 6px rgba(255, 158, 100, 0.6));
+        }
+
+        .question-overlay {
+            position: absolute;
+            font-size: 18px;
+            font-weight: bold;
+            color: rgba(255, 158, 100, 0.7);
+            text-shadow: 0 0 5px rgba(255, 158, 100, 0.5);
+            pointer-events: none;
+        }
+
+        .slot-name {
+            font-size: 9px;
+            color: #565f89;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            width: 100%;
+            margin-top: 2px;
+        }
+        .slot.unlocked .slot-name { color: #acb0d0; font-weight: bold; }
+
+        .detail-panel {
+            position: absolute;
+            top: 0; left: 0; right: 0; bottom: 0;
+            background: #11121a;
+            z-index: 100;
+            padding: 20px;
+            display: none;
+            flex-direction: column;
+            overflow-y: auto;
+        }
+        .detail-panel.open { display: flex; }
+
+        .panel-nav {
+            display: flex;
+            justify-content: flex-end;
+            margin-bottom: 10px;
+        }
+
+        .close-btn {
+            background: #24283b; color: #fff;
+            border: 1px solid #414868;
+            width: 32px; height: 32px;
+            border-radius: 50%;
+            display: flex; justify-content: center; align-items: center;
+            font-size: 16px; font-weight: bold; cursor: pointer;
+        }
+        .close-btn:active { background: #ff5555; transform: scale(0.9); }
+
+        .detail-header {
+            display: flex; align-items: center; gap: 15px;
+            margin-bottom: 20px; padding-bottom: 15px;
+            border-bottom: 1px solid #292e42;
+        }
+
+        .detail-avatar-box {
+            width: 70px; height: 80px;
+            background: #0b0c12; border: 2px solid #292e42; border-radius: 10px;
+            display: flex; justify-content: center; align-items: center;
+        }
+        .detail-avatar-box .silhouette-svg { width: 90%; height: 90%; }
+        
+        .detail-title h2 { font-size: 20px; color: #fff; }
+        .detail-title p { font-size: 12px; color: #7aa2f7; margin-top: 2px; }
+
+        .special-ability-badge {
+            background: linear-gradient(135deg, #ff007c, #ff9e64);
+            color: #0d0e15; padding: 6px 12px; border-radius: 6px;
+            font-size: 13px; font-weight: bold; display: inline-block;
+            margin-bottom: 15px; box-shadow: 0 4px 10px rgba(255, 0, 124, 0.3);
+        }
+
+        .stat-row { margin-bottom: 12px; }
+        .stat-info { display: flex; justify-content: space-between; font-size: 12px; margin-bottom: 4px; }
+        .stat-bar-bg { height: 12px; background: #0b0c12; border: 1px solid #292e42; border-radius: 6px; overflow: hidden; }
+        .stat-bar-fill { height: 100%; background: linear-gradient(90deg, #ff007c, #ff9e64); width: 0%; transition: width 0.5s ease; }
+        .stat-question { color: #bb9af3; font-weight: bold; }
+
+        .transfer-box {
+            background: #1a1c2a; border: 1px dashed #414868; padding: 12px;
+            border-radius: 10px; margin: 15px 0;
+        }
+        .transfer-box label { display: block; font-size: 11px; color: #ff9e64; font-weight: bold; margin-bottom: 6px; }
+        .transfer-input-group { display: flex; gap: 8px; }
+        .transfer-input-group input { flex: 1; background: #0b0c12; border: 1px solid #292e42; border-radius: 6px; padding: 8px 12px; color: #fff; font-size: 13px; outline: none; }
+        .transfer-btn { background: #7aa2f7; color: #11121a; border: none; padding: 0 15px; font-size: 13px; font-weight: bold; border-radius: 6px; cursor: pointer; }
+
+        .personality-box {
+            background: #131520; padding: 12px; border-radius: 8px;
+            border-left: 3px solid var(--accent-color); font-size: 12px;
+            line-height: 1.6; color: #a9b1d6; margin-bottom: 15px;
+        }
+
+        .story-trigger-btn { width: 100%; padding: 12px; background: var(--accent-color); color: #0d0e15; border: none; border-radius: 6px; font-weight: bold; font-size: 14px; cursor: pointer; }
+        
+        .form-container { display: none; background: #131520; padding: 12px; border-radius: 8px; border: 1px solid #292e42; margin-top: 5px; }
+        .form-group { margin-bottom: 8px; }
+        .form-group label { display: block; font-size: 11px; color: #7aa2f7; margin-bottom: 4px; }
+        .form-group textarea, .form-group input, .form-group select { width: 100%; background: #0b0c12; border: 1px solid #292e42; border-radius: 4px; padding: 8px; color: #fff; font-size: 12px; outline: none; }
+        .form-group textarea { resize: none; height: 60px; }
+        .submit-ai-btn { width: 100%; padding: 10px; background: #7aa2f7; color: #0d0e15; border: none; border-radius: 4px; font-weight: bold; font-size: 13px; margin-top: 5px; }
+
+        .ai-loading { display: none; text-align: center; padding: 15px 0; }
+        .spinner { width: 30px; height: 30px; border: 3px solid rgba(255,158,100,0.1); border-top: 4px solid var(--accent-color); border-radius: 50%; animation: spin 1s linear infinite; margin: 0 auto 8px auto; }
+        @keyframes spin { 100% { transform: rotate(360deg); } }
+        .loading-text { font-size: 12px; color: var(--accent-color); }
+    </style>
+</head>
+<body>
+
+<!-- 화면 1: 언스크립티드 사진 슬라이더 -->
+<div id="screen1">
+    <div class="slider-wrapper" id="sliderWrapper">
+        <div class="slider-track" id="slideTrack">
+            
+            <!-- 첫 번째 사진 -->
+            <div class="slide">
+                <img src="언스크립티드1.jpg" alt="언스크립티드 1">
+            </div>
+
+            <!-- 두 번째 사진 -->
+            <div class="slide">
+                <img src="언스크립티드2.jpg" alt="언스크립티드 2">
+            </div>
+
+        </div>
+        
+        <!-- 좌우 넘기기 버튼 -->
+        <button class="nav-btn prev" onclick="moveSlide(-1)">&#10094;</button>
+        <button class="nav-btn next" onclick="moveSlide(1)">&#10095;</button>
+
+        <!-- 인디케이터 점 -->
+        <div class="indicators">
+            <div class="dot active" id="dot0"></div>
+            <div class="dot" id="dot1"></div>
+        </div>
+    </div>
+
+    <!-- 다음 화면으로 이동 버튼 -->
+    <div class="bottom-action-bar">
+        <button class="start-btn" onclick="startSimulator()">캐릭터 설계 시작하기 ➔</button>
+    </div>
+</div>
+
+
+<!-- 화면 2: 캐릭터 설계 시뮬레이터 -->
+<div id="screen2">
+    <div class="container">
+        <div class="header-section">
+            <h1>🍁 AI 캐릭터 설계 도감</h1>
+            <div class="counter" id="unlockedCount">해금: 10/30</div>
+        </div>
+        <div class="grid-section">
+            <div class="grid-container" id="characterGrid"></div>
+        </div>
+        <div class="detail-panel" id="detailPanel"></div>
+    </div>
+</div>
+
+<script>
+    // ==========================================
+    // 1. 화면 1: 슬라이더 및 화면 전환 로직
+    // ==========================================
+    let currentSlide = 0;
+    const totalSlides = 2;
+    const track = document.getElementById('slideTrack');
+    
+    let startX = 0;
+    let endX = 0;
+    const sliderWrapper = document.getElementById('sliderWrapper');
+
+    // 1화면 1개 단독 노출을 위해 변환 수치를 정밀 연산식(-currentSlide * 50)으로 제어
+    function updateSlider() {
+        track.style.transform = `translateX(-${currentSlide * 50}%)`;
+        document.getElementById('dot0').classList.toggle('active', currentSlide === 0);
+        document.getElementById('dot1').classList.toggle('active', currentSlide === 1);
+    }
+
+    function moveSlide(direction) {
+        currentSlide += direction;
+        if(currentSlide < 0) currentSlide = 0;
+        if(currentSlide >= totalSlides) currentSlide = totalSlides - 1;
+        updateSlider();
+    }
+
+    sliderWrapper.addEventListener('touchstart', (e) => { startX = e.touches[0].clientX; });
+    sliderWrapper.addEventListener('touchend', (e) => { endX = e.changedTouches[0].clientX; handleSwipe(); });
+
+    function handleSwipe() {
+        const threshold = 50; 
+        if (startX - endX > threshold) { moveSlide(1); } 
+        else if (endX - startX > threshold) { moveSlide(-1); }
+    }
+
+    function startSimulator() {
+        document.getElementById('screen1').style.display = 'none';
+        document.getElementById('screen2').style.display = 'flex';
+        renderGrid();
+    }
+
+    // ==========================================
+    // 2. 화면 2: 캐릭터 설계 시뮬레이터 로직
+    // ==========================================
+    const baseBody = `<circle cx="50" cy="20" r="12" /><path d="M42 30 L58 30 L55 50 L45 50 Z" /><path d="M46 50 L42 90 L48 90 L50 50 M54 50 L58 90 L52 90 L50 50" />`;
+    const hairs = [
+        `<path d="M40 20 C10 25 0 70 10 90 C20 60 30 50 40 35 Z M60 20 C90 25 100 70 90 90 C80 60 70 50 60 35 Z M38 12 C45 0 55 0 62 12 Z"/>`,
+        `<path d="M40 12 C25 20 20 60 25 75 C30 60 35 40 42 35 Z M60 12 C75 20 80 60 75 75 C70 60 65 40 58 35 Z M45 10 L50 2 L55 10 Z"/>`,
+        `<path d="M58 15 C80 5 95 30 85 60 C75 40 60 30 50 25 Z M42 10 C48 5 52 5 58 10 Z"/>`,
+        `<path d="M38 18 C25 25 30 40 35 45 C40 35 42 30 45 25 Z M62 18 C75 25 70 40 65 45 C60 35 58 30 55 25 Z M48 10 C45 0 55 0 52 10 Z"/>`,
+        `<path d="M35 15 C20 25 15 50 25 65 C30 50 35 40 40 30 Z M65 15 C80 25 85 50 75 65 C70 50 65 40 60 30 Z M45 12 L50 6 L55 12 Z"/>`
+    ];
+    const outfits = [
+        `<path d="M42 45 L20 65 L80 65 L58 45 Z M46 42 L50 48 L54 42 Z"/>`,
+        `<path d="M40 35 C20 50 15 85 25 95 C30 70 40 60 45 55 Z M60 35 C80 50 85 85 75 95 C70 70 60 60 55 55 Z"/>`,
+        `<path d="M30 30 L20 45 L35 50 L45 40 Z M70 30 L80 45 L65 50 L55 40 Z M42 45 L36 65 L64 65 L58 45 Z"/>`,
+        `<path d="M42 40 C35 55 35 70 25 90 L75 90 C65 70 65 55 58 40 Z M40 55 C45 60 55 60 60 55 Z"/>`,
+        `<path d="M40 45 L25 55 L75 55 L60 45 Z M70 20 L75 15 L80 20 L75 25 Z M74 24 L60 70 L62 70 L76 24 Z"/>`,
+        `<path d="M40 35 C20 20 5 40 10 50 C20 45 30 45 45 40 Z M60 35 C80 20 95 40 90 50 C80 45 70 45 55 40 Z M50 55 C40 75 25 85 10 80 C25 85 45 70 50 55 Z"/>`
+    ];
+
+    function getUniqueSVG(index) {
+        return `<svg class="silhouette-svg" viewBox="0 0 100 100"><g>${baseBody}</g><g>${outfits[Math.floor(index / 5)]}</g><g>${hairs[index % 5]}</g></svg>`;
+    }
+
+    const specialAbilities = ["사람의 마음을 꿰뚫어보는 통찰력", "상대를 깊게 위로하는 최고의 배려력", "청중을 매료시키는 확고한 자기주장력", "위기 상황을 직감하는 동물적 회피력", "복잡한 난제를 관통하는 천재적 지성", "갈등을 단숨에 봉합하는 평화 중재력", "팀원의 잠재력을 끌어올리는 서포트 아우라", "한 번 본 것은 절대 잊지 않는 절대기억력", "어떤 역경에도 굴하지 않는 강철의 끈기력", "처음 본 사람도 무장해제 시키는 절대 친화력", "모든 불운을 비껴가게 만드는 절대 행운력", "찰나의 타이밍을 포착하는 초감각 순발력", "거짓말과 진실을 완벽히 판별하는 진실의 안목", "복잡한 감정을 논리적으로 정돈하는 멘탈 쉴드", "불가능한 목표를 현실로 만드는 추진 기획력", "지친 동료들에게 활력을 불어넣는 긍정의 유대감", "주변의 시선을 단숨에 사로잡는 선천적 카리스마", "보이지 않는 디테일을 찾아내는 극강의 섬세함", "흐트러진 분위기를 원점으로 돌리는 강직한 평정심", "새로운 트렌드를 창조해 내는 천재적 독창성", "타인의 슬픔을 나의 것처럼 느끼는 초공감 능력", "어떤 압박 속에서도 올바른 선택을 하는 냉철한 이성", "조직의 결속력을 200% 강화하는 완벽한 화합력", "상대의 주장을 무력화하는 무결점 논리 반박력", "예측 불가능한 순간에 번뜩이는 영감 제어력", "지치지 않고 목표를 향해 나아가는 무한 스테미나", "주변 사물의 가치를 꿰뚫어보는 직관적 심미안", "어려운 지식을 직관적으로 가르치는 마법의 전달력", "적대적인 상대를 내 편으로 만드는 경청의 매력", "모든 계획을 빈틈없이 완벽하게 완수하는 정밀 집행력"];
+    const foreignFirstNames = ["Christopher", "Alexander", "Benjamin", "Dominic", "Sebastian", "Jonathan", "Nicholas", "Oliver", "Julian", "Theodore", "Christian", "Gabriel", "Adrian", "Maximilian", "Vincent"];
+    const foreignLastNames = ["Barrett", "Caldwell", "Donovan", "Ellington", "Galloway", "Hampton", "Kingsley", "Montgomery", "Prescott", "Sinclair", "Valentine", "Winslow"];
+
+    function generateForeignName() { return `${foreignFirstNames[Math.floor(Math.random() * foreignFirstNames.length)]} ${foreignLastNames[Math.floor(Math.random() * foreignLastNames.length)]}`; }
+
+    const characters = [];
+    for(let i=0; i<10; i++) {
+        characters.push({
+            id: i, name: generateForeignName(), isSilhouette: false, specialAbility: specialAbilities[i],
+            stats: { charisma: Math.floor(Math.random() * 40) + 60, luck: Math.floor(Math.random() * 40) + 60, agility: Math.floor(Math.random() * 40) + 60, intelligence: Math.floor(Math.random() * 40) + 60, stamina: Math.floor(Math.random() * 40) + 60 },
+            personality: `고유 특성인 [${specialAbilities[i]}]의 힘을 발휘하여 세계관 내에서 핵심적인 역할을 수행하도록 설계된 캐릭터입니다.`
+        });
+    }
+    for(let i=10; i<30; i++) {
+        characters.push({ id: i, name: "Unknown Entity", isSilhouette: true, specialAbility: specialAbilities[i], stats: { charisma: '?', luck: '?', agility: '?', intelligence: '?', stamina: '?' }, personality: "사연과 설계 인자 정보를 기입하면, 감춰진 정밀 외곽선의 주인공이 개방되며 구체적인 캐릭터 설계가 완료됩니다." });
+    }
+
+    function renderGrid() {
+        const grid = document.getElementById('characterGrid'); grid.innerHTML = ''; let unlockedCount = 0;
+        characters.forEach(char => {
+            if(!char.isSilhouette) unlockedCount++;
+            const overlay = char.isSilhouette ? `<div class="question-overlay">?</div>` : '';
+            const slot = document.createElement('div');
+            slot.className = `slot ${!char.isSilhouette ? 'unlocked' : ''}`;
+            slot.onclick = () => openDetail(char.id);
+            slot.innerHTML = `<div class="avatar-box">${getUniqueSVG(char.id)}${overlay}</div><div class="slot-name">${char.name.split(' ')[0]}</div>`;
+            grid.appendChild(slot);
+        });
+        document.getElementById('unlockedCount').innerText = `해금: ${unlockedCount}/30`;
+    }
+
+    function openDetail(id) {
+        const char = characters[id]; const panel = document.getElementById('detailPanel'); const labels = { charisma: "카리스마", luck: "운", agility: "순발력", intelligence: "지능", stamina: "체력" };
+        let statsHtml = '';
+        for (let key in char.stats) {
+            const val = char.stats[key]; const isNum = typeof val === 'number';
+            statsHtml += `<div class="stat-row"><div class="stat-info"><span style="font-weight:bold;">${labels[key]}</span><span class="${isNum ? '' : 'stat-question'}">${val}${isNum ? ' / 100' : ''}</span></div><div class="stat-bar-bg"><div class="stat-bar-fill" style="width: ${isNum ? val : 0}%"></div></div></div>`;
+        }
+        let codeInputHtml = `<div class="transfer-box"><label>📱 설계 리포트 결과 문자 전송 (SMS)</label><div class="transfer-input-group"><input type="tel" id="targetPhone" placeholder="휴대폰 번호 입력 (- 제외)"><button class="transfer-btn" onclick="triggerSMSSend(${char.id})">전송하기</button></div></div>`;
+        let actionFormHtml = '';
+        if (char.isSilhouette) {
+            actionFormHtml = `<button class="story-trigger-btn" id="triggerBtn" onclick="toggleForm()">✉️ 캐릭터 기입 및 설계 시작</button><div class="form-container" id="storyForm"><div class="form-group"><label>캐릭터 설계 사연 서술</label><textarea id="inputStory" placeholder="원하는 캐릭터의 컨셉이나 목표 등..."></textarea></div><div style="display:flex; gap:6px;"><div class="form-group" style="flex:1;"><label>설계 인자</label><input type="text" id="inputMBTI" placeholder="INFJ" maxlength="4"></div><div class="form-group" style="flex:0.8;"><label>나이</label><input type="number" id="inputAge" placeholder="24"></div><div class="form-group" style="flex:1;">
+                            <label>성별</label>
+                            <select id="inputGender"><option value="남성">남성</option><option value="여성">여성</option></select>
+                        </div></div><button class="submit-ai-btn" onclick="simulateAI(${char.id})">AI 심층 캐릭터 설계 시작</button></div><div class="ai-loading" id="aiLoading"><div class="spinner"></div><div class="loading-text" id="loadingStage">문맥 기반 캐릭터 조합 중...</div></div>`;
+        }
+        panel.innerHTML = `<div class="panel-nav"><button class="close-btn" onclick="closeDetail()">X</button></div><div class="detail-header"><div class="detail-avatar-box ${!char.isSilhouette ? 'unlocked' : ''}">${getUniqueSVG(char.id)}</div><div class="detail-title"><h2>${char.name}</h2><p>${char.isSilhouette ? '미완성 캐릭터 슬롯' : '캐릭터 설계 완전 개방'}</p></div></div><div class="special-ability-badge">✨ 특별 능력: ${char.specialAbility}</div><div class="stats-container">${statsHtml}</div>${codeInputHtml}<div class="personality-box">${char.personality}</div>${actionFormHtml}`;
+        panel.classList.add('open');
+    }
+
+    function closeDetail() { document.getElementById('detailPanel').classList.remove('open'); }
+    function toggleForm() { document.getElementById('storyForm').style.display = 'block'; document.getElementById('triggerBtn').style.display = 'none'; }
+
+    function triggerSMSSend(id) {
+        const phone = document.getElementById('targetPhone').value.trim(); const char = characters[id];
+        if(!phone) { alert("문자를 수신할 휴대폰 번호를 입력해 주세요!"); return; }
+        let smsSpecs = `[AI 캐릭터 설계 리포트]\n\n🔹 대상자: ${char.name}\n🔹 특별 능력:\n   [${char.specialAbility}]\n\n📊 설계 스탯 파라미터\n▪️ 카리스마 : ${char.stats.charisma}\n▪️ 운 : ${char.stats.luck}\n▪️ 순발력 : ${char.stats.agility}\n▪️ 지능 : ${char.stats.intelligence}\n▪️ 체력 : ${char.stats.stamina}\n\n🔗 분석 카드 확인:\nhttps://ai-profiler.com/results/card_${char.id}.png\n\n-----------------------\n정밀 캐릭터 설계 데이터를 기반으로 최적화 프로세스를 실시간 가동하여 최종 분석을 완료해 보내드릴 테니 많은 기대 부탁드립니다!`;
+        window.location.href = `sms:${phone}?body=${encodeURIComponent(smsSpecs)}`;
+    }
+
+    function simulateAI(id) {
+        const story = document.getElementById('inputStory').value; const mbti = document.getElementById('inputMBTI').value.toUpperCase() || 'INFJ';
+        if(!story.trim()) { alert('캐릭터 생성을 위한 사연을 입력하세요.'); return; }
+        document.getElementById('storyForm').style.display = 'none'; document.getElementById('aiLoading').style.display = 'block';
+        const stages = ["🔍 사연 주요 키워드 추출 중...", "🧬 코어 스탯 융합 중...", "✨ 고유 캐릭터 설계 완료!"]; let sIdx = 0;
+        const loop = setInterval(() => {
+            sIdx++;
+            if(sIdx < stages.length) { document.getElementById('loadingStage').innerText = stages[sIdx]; } 
+            else {
+                clearInterval(loop);
+                characters[id] = { id: id, name: generateForeignName(), isSilhouette: false, specialAbility: characters[id].specialAbility, stats: { charisma: Math.floor(Math.random() * 35) + 65, luck: Math.floor(Math.random() * 35) + 65, agility: Math.floor(Math.random() * 35) + 65, intelligence: Math.floor(Math.random() * 35) + 65, stamina: Math.floor(Math.random() * 35) + 65 }, personality: `[캐릭터 마이닝 보고서]: 입력된 "${story.substring(0, 15)}..." 데이터 속 핵심 세계관을 추적하여 설계 인자 ${mbti}의 특징을 주입했습니다. 고유 잠재 스탯이 완벽하게 설계되었습니다.` };
+                renderGrid(); openDetail(id);
+            }
+        }, 800);
+    }
+</script>
+</body>
+</html>
